@@ -7,6 +7,138 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `dependency-review.yml` runs the qte77/.github dependency-review reusable on pull requests to
+  `main`: a PR that adds a dependency with a known high or critical vulnerability fails, `uv.lock`
+  packages included (qte77/.github#89)
+
+### Changed
+
+- `.github/dependabot.yaml`: version updates once a month instead of once a week
+- `AGENTS.md` is the only agent instruction file: the `CLAUDE.md` link to it is removed. Claude Code
+  loads `AGENTS.md` by itself from 2.1.277 on, and from 2.1.281 on in sessions with telemetry off
+- `action.yaml` moves the shadow-mode `decide` gate checkout (`ref:`) from a bare `main` commit
+  (`43ad1211`) to the qte77/.github v0.1.3 tag commit (`d448a754`), with a `# v0.1.3` comment.
+  `actions/decide` code is unchanged between the two; only its README gained 3 lines and a
+  `CONVENTIONS.md` was added. Dependabot does not update `ref:` inputs, so this pin is moved by hand
+  (qte77/.github#18).
+- Re-pinned the qte77/.github reusable workflows (`bump-version.yml`, `publish-release.yml`, `tag-release.yml`) from bare `main` commits to the v0.1.3 tag commit: the bump stops when the base branch moved after its checkout (qte77/.github#82); Release notes drop a trailing `---` separator (qte77/.github#84). The pins are now in tag form, so Dependabot can follow qte77/.github releases
+- `publish-release.yml` restricts its `workflow_run` trigger to push runs from this
+  repository (the publish job also requires the resolve job to succeed) and carries a
+  scoped inline zizmor ignore for `dangerous-triggers` with the reason.
+- `bump-version.yml` pins the shared bump workflow at `qte77/.github` main of 2026-11-22. The only
+  change in the shared workflow since the old pin is an optional `scriv_pin` input, which this repo
+  does not set.
+
+---
+
+## [0.7.2] - 2026-11-14
+
+### Fixed
+
+- Decide shadow's `relevance_score` sanitizing no longer reads the `cf`
+  backend's answer as a zero-based level index (#133's mapping, correct for
+  Clef/Jev's calibrated score head): `cf`'s prompt carries both this
+  question's own "scale of 1 to 10" framing and a generic zero-based-index
+  hint, and is assumed (per code review) to follow the former, so a literal
+  "7" was rendering "8" and "10" was rendering "-". `cf` answers are now
+  mapped 1:1 to their level label; Clef/Jev's zero-based-index mapping is
+  unchanged. See `docs/integrations.md` for how to confirm the assumption
+  from a live run's raw-score job log.
+- Decide shadow's raw-score job-log line, and `_sanitize`'s `value`/
+  `probability` conversions, no longer raise `OverflowError` on an absurdly
+  large JSON number from the backend -- each now degrades (logged as
+  `overflow`, or sanitized to `None`) instead, preserving `run_shadow()`'s
+  never-raises contract.
+- `action.yaml`'s decide-gate `actions/checkout` step was left pinned to the
+  superseded v7.0.0 while the primary checkout step moved to v7.0.1; both now
+  pin the same version/SHA.
+
+### Changed
+
+- `AGENTS.md`: the signature rule and the subagent brief no longer spell out the
+  admin merge flag; merging unsigned commits is described as the owner's decision.
+- `self-triage.yml` and the README example pin v0.7.1
+- `tag-release.yml`, `bump-version.yml` and `publish-release.yml` re-pinned to
+  `qte77/.github@a32769a` (main, 2026-11-12, qte77/.github#64), from `b035923` and (for
+  `bump-version.yml`) `88890c3`. The bump commit is now created via `createCommitOnBranch` so
+  GitHub signs it; new optional inputs (App-token, monorepo opt-ins) are left at their defaults.
+
+---
+
+## [0.7.1] - 2026-11-12
+
+### Added
+
+- Decide shadow mode prints each `relevance_score` answer's raw number (and its confidence) to the job log, e.g. `decide-shadow raw relevance_score: 6.432 (confidence 0.04)`, so a live run can confirm the zero-based level index the comment's 1–10 value assumes. Never in the comment; a non-numeric value is logged by type name only
+
+### Changed
+
+- `self-triage.yml` and the README example pin v0.7.0
+
+---
+
+## [0.7.0] - 2026-11-12
+
+### Added
+
+- Relevance scoring reads `AGENTS.md` as repo context when the repo has no `CLAUDE.md`, as Claude Code does, and also when `CLAUDE.md` imports it with an `@AGENTS.md` line. Before, such repos were scored on `README.md` alone, or on the one-line import
+
+### Fixed
+
+- Decide shadow mode showed `-` for every `relevance_score`: the clef/jev backends answer a `score` question with a number (the probability-weighted, zero-based level index, per Clef's model page), which the sanitizer rejected because it only accepted the level labels. The number is now mapped to the nearest level label (`6.4` → `7`); an index outside the levels still shows `-`
+
+### Changed
+
+- `self-triage.yml` and the README example pin v0.6.0; self-triage turns on `decide-shadow`, so this repo's own issues collect decision-model probabilities
+
+---
+
+## [0.6.0] - 2026-11-11
+
+### Added
+
+- Optional `decide-shadow` mode: asks the triage's decision-shaped questions (relevance relevant/category/score, feasibility feasible/complexity/effort) through the shared `qte77/.github` `decide()` gate alongside the existing LLM triage, and appends the calibrated probabilities to the sticky summary comment as a separate section. Off by default (`decide-shadow: "false"`); never sets labels or changes the existing analysis, and a `decide()` failure degrades to `band: escalate` rather than failing the run. New inputs `decide-shadow`, `decide-backend` (default `clef`), `decide-model` (default `clef`), `decide-hi` (default `0.75`) — the `clef` backend reuses the existing `api_base` / `llm-api-key` inputs for credentials, no new secret required. The `jev` backend reads its key from the new `typesafe-api-key` input and never receives the Cloudflare credentials. See `docs/integrations.md#decide-shadow-mode-calibration`
+
+---
+
+## [0.5.0] - 2026-10-26
+
+### Added
+
+- Labels the bot creates get a default description (`labels.LABEL_DESCRIPTIONS`); existing labels with an empty description are backfilled on the next run, and a description already set is never overwritten. `gh label create --force` is no longer used, so existing labels are only touched to backfill an empty description (#93)
+
+### Changed
+
+- Env-var config centralized in `src/config.py` (`AppSettings`, a frozen `pydantic-settings` singleton): all `getenv()` callsites now read typed `config.settings.<field>`, so `MAX_DUPLICATES` / `SIMILARITY_THRESHOLD` no longer need manual `int()` / `float()`. Adds `pydantic-settings` as the action's first runtime dependency (#80)
+- `self-triage.yml`: migrated from the retired GitHub Models default to Path B (Cloudflare Workers AI) — `api_base` + `llm-api-key` + `MODEL` inputs, `models: read` permission dropped. Requires repo secret `CF_WORKERS_AI_TOKEN` (owner-provisioned); `docs/integrations.md` updated to reflect the migration
+- Releases: new thin `tag-release.yml` / `publish-release.yml` callers of the `qte77/.github` reusable workflows — a merged version bump in `pyproject.toml` is tagged `v{version}` and gets a GitHub Release from its `CHANGELOG.md` block automatically; neither ever deletes or overwrites a tag/Release (#100)
+- `self-triage.yml`, README and `docs/integrations.md` examples: `api_base` now reads `secrets.LLM_BASE_URL` instead of `vars.LLM_BASE_URL`, so the Cloudflare account id in the URL stays out of logs
+- `README.md` restructured to the qte77 README canon (Hero → Badges → What → How → Why → Refs → License); badges reordered License → Version → CI with a linked blue Version badge (bump-my-version search string updated to match). The Inputs table, provider table and sample summary comment moved to `docs/integrations.md`; duplicated model/backend sections removed from the README. Dead GitHub Models catalog link dropped (#98)
+
+### Fixed
+
+- Issue text could steer what the bot posts: the model's free-text `reasoning` was pasted into the public summary comment, and `category` / `complexity` / `estimated_effort` passed through unchecked. The comment now shows only fixed-list values, and out-of-list model values fall back to defaults (#122)
+- `reopened` issues are triaged again; `app.py` skipped them although consumers subscribe to `reopened` (#122)
+- With `api_base` set and `llm-api-key` empty, the GitHub token (the deprecated `AI_TOKEN` default) was sent to the LLM host as the bearer; the action now refuses with a `llm-key-is-github-token` failure comment (#122)
+
+---
+
+## [0.4.0] - 2026-10-04
+
+### Added
+
+- `api_base` + `llm-api-key` inputs — canonical names for the OpenAI-compatible backend wiring (Cloudflare Workers AI, Mistral, Cerebras, Ollama, ...). `OPENAI_API_BASE` / `AI_TOKEN` remain as deprecated aliases, resolved by `action.yaml` for backward compatibility (#109, #110)
+- `TriageFailure` classes `github-models-retired` and `provider-endpoint-gone` for HTTP 410 Gone responses — previously unhandled, crashing with a raw traceback (#109)
+- `TriageFailure` class `llm-bad-response` for an empty, non-JSON, or malformed-shape LLM response body — names the host + HTTP status, never the bearer token (#110)
+- `docs/integrations.md` Cloudflare Workers AI caller example + cost row; `docs/architecture.md` boundary row for response-body decoding
+
+### Changed
+
+- `src/llm.py` internal env vars renamed `OPENAI_API_BASE` → `API_BASE`, `AI_TOKEN` → `LLM_API_KEY` (resolved by `action.yaml`; the public `OPENAI_API_BASE`/`AI_TOKEN` inputs still work as deprecated aliases)
+- `docs/integrations.md` / `README.md`: GitHub Models (Path 0) marked retired 2026-07-30 and no longer recommended; Path B (OpenAI-compatible) promoted to the primary path, with Cloudflare Workers AI as the recommended default
+
 ---
 
 ## [0.3.0] - 2026-05-22

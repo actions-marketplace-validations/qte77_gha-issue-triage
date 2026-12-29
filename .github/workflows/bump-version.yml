@@ -16,17 +16,17 @@ on:
         default: "true"
         options: ["true", "false"]
 
-permissions:
-  contents: write
-  pull-requests: write
+permissions: {}
 
 jobs:
   bump:
-    uses: qte77/.github/.github/workflows/bump-version.yml@88890c306962cd03c0026f9516652975029c7cff
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: qte77/.github/.github/workflows/bump-version.yml@b5b6c4146287bc771a77f79ffc745c37cf3b143e  # v0.1.4
     with:
       bump_type: ${{ inputs.bump_type }}
       open_pr: ${{ inputs.open_pr }}
-    secrets: inherit
 
   show-outputs:
     needs: bump

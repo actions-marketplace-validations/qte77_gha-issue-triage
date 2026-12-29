@@ -13,16 +13,22 @@ on:
 
 permissions:
   issues: write
-  models: read
   contents: read
 
 jobs:
   triage:
     runs-on: ubuntu-latest
     steps:
-      - uses: qte77/gha-issue-triage@4a07dd23bdd6bafc625bce6430f0aa5990fc327d  # v0.3.0
+      - uses: qte77/gha-issue-triage@b4d881469c60843a65b2284cd370e01ba0bef02e  # v0.7.2
         with:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # AI_TOKEN omitted → action defaults to github.token;
-          # combined with `permissions: models: read` above, that authenticates
-          # GitHub Models calls without a separate PAT. See docs/integrations.md.
+          # Path B (OpenAI-compatible) via Cloudflare Workers AI. Requires
+          # repo secrets CF_WORKERS_AI_TOKEN and LLM_BASE_URL (a secret keeps
+          # the account id in the URL out of logs).
+          llm-api-key: ${{ secrets.CF_WORKERS_AI_TOKEN }}
+          api_base: ${{ secrets.LLM_BASE_URL }}
+          MODEL: "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+          # Shadow mode: also ask the decision-shaped questions through decide()
+          # (Clef) and append value/probability/band to the comment. Never sets
+          # labels; this repo's own issues double as calibration data.
+          decide-shadow: "true"

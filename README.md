@@ -1,25 +1,24 @@
 # gha-issue-triage
 
-![Version](https://img.shields.io/badge/version-0.3.0-8A2BE2)
-![License](https://img.shields.io/badge/license-Apache--2.0-blue)
-[![Tests](https://github.com/qte77/gha-issue-triage/actions/workflows/test.yml/badge.svg)](https://github.com/qte77/gha-issue-triage/actions/workflows/test.yml)
-![CodeFactor](https://www.codefactor.io/repository/github/qte77/gha-issue-triage/badge)
-[![Dependabot Updates](https://github.com/qte77/gha-issue-triage/actions/workflows/dependabot/dependabot-updates/badge.svg)](https://github.com/qte77/gha-issue-triage/actions/workflows/dependabot/dependabot-updates)
-[![Ruff](https://github.com/qte77/gha-issue-triage/actions/workflows/ruff.yml/badge.svg)](https://github.com/qte77/gha-issue-triage/actions/workflows/ruff.yml)
-
 AI-powered issue triage GitHub Action. Detects duplicates, scores relevance,
 analyzes feasibility, auto-labels, and posts a sticky summary comment with the
 analysis (edited in place on re-runs).
 
-## What it does
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue)](LICENSE)
+[![Version](https://img.shields.io/badge/Version-0.7.2-blue)](CHANGELOG.md)
+[![CodeQL](https://github.com/qte77/gha-issue-triage/actions/workflows/codeql.yml/badge.svg)](https://github.com/qte77/gha-issue-triage/actions/workflows/codeql.yml)
+[![CodeFactor](https://www.codefactor.io/repository/github/qte77/gha-issue-triage/badge)](https://www.codefactor.io/repository/github/qte77/gha-issue-triage)
+[![Tests](https://github.com/qte77/gha-issue-triage/actions/workflows/test.yml/badge.svg)](https://github.com/qte77/gha-issue-triage/actions/workflows/test.yml)
+[![Ruff](https://github.com/qte77/gha-issue-triage/actions/workflows/ruff.yml/badge.svg)](https://github.com/qte77/gha-issue-triage/actions/workflows/ruff.yml)
+[![Dependabot Updates](https://github.com/qte77/gha-issue-triage/actions/workflows/dependabot/dependabot-updates/badge.svg)](https://github.com/qte77/gha-issue-triage/actions/workflows/dependabot/dependabot-updates)
+
+## What
 
 1. **Duplicate Detection** — Fuzzy matches new issues against existing ones using `difflib.SequenceMatcher`
-2. **Relevance Scoring** — LLM-based scoring against repo scope (README.md, CLAUDE.md)
-3. **Feasibility Analysis** — Two orthogonal judgements per issue:
-   - `feasibility` (`yes` / `no`) — *can* this be built at all? (`no` means out-of-physics / out-of-scope of software, e.g. "build a faster-than-light drive".)
-   - `complexity` (`low` / `medium` / `high`) — *if* feasible, how hard? Drives `good first issue` when `low`.
+2. **Relevance Scoring** — LLM-based scoring against repo scope (README.md plus CLAUDE.md, or AGENTS.md when there is no CLAUDE.md or CLAUDE.md imports it)
+3. **Feasibility Analysis** — `feasibility` (`yes` / `no`: can this be built at all?) plus `complexity` (`low` / `medium` / `high`); `low` drives `good first issue`
 4. **Auto-Labeling** — Applies labels (aligned with GitHub's default label set): `bug`, `documentation`, `duplicate`, `enhancement`, `feature`, `good first issue`, `invalid`, `needs discussion`
-5. **Sticky Summary Comment** — Posts a single bot comment with the analysis (relevance, feasibility, duplicate match). Re-runs edit the same comment instead of stacking new ones. On auth/API failures (missing `models: read`, expired PAT, fork-PR read-only token, rate limit, etc.), the same sticky slot carries a `### Triage failure` comment with the concrete fix — see [`docs/integrations.md#troubleshooting`](docs/integrations.md#troubleshooting).
+5. **Sticky Summary Comment** — One bot comment with the analysis, edited in place on re-runs. On auth/API failures the same slot carries a `### Triage failure` comment with the concrete fix
 
 <details>
 <summary>Screenshot — triaged issues in this repo</summary>
@@ -31,19 +30,7 @@ analysis (edited in place on re-runs).
 
 </details>
 
-## Inputs
-
-| Name | Required | Default | Description |
-| --- | --- | --- | --- |
-| `GH_TOKEN` | Yes | — | GitHub token for gh CLI |
-| `AI_TOKEN` | No | `github.token` | GitHub Models API token. Default works as long as the caller workflow declares `permissions: models: read`. See [`docs/integrations.md`](docs/integrations.md) for PAT alternatives. |
-| `MODEL` | No | `openai/gpt-4.1` | LLM model |
-| `ANTHROPIC_API_KEY` | No | — | Anthropic API key (alternative backend) |
-| `OPENAI_API_BASE` | No | — | Base URL of an OpenAI-compatible endpoint (Mistral/Ollama/vLLM); takes precedence when set |
-| `MAX_DUPLICATES` | No | `10` | Max duplicate candidates |
-| `SIMILARITY_THRESHOLD` | No | `0.6` | Fuzzy match threshold (0-1) |
-
-## Usage
+## How
 
 ```yaml
 name: Issue Triage
@@ -58,94 +45,36 @@ jobs:
       issues: write
       contents: read
     steps:
-      - uses: qte77/gha-issue-triage@4a07dd23bdd6bafc625bce6430f0aa5990fc327d  # v0.3.0
+      - uses: qte77/gha-issue-triage@dc115f9223884fd0eb94d084287320c4157cf91b  # v0.7.1
         with:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          llm-api-key: ${{ secrets.CF_WORKERS_AI_TOKEN }}
+          MODEL: "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+          api_base: ${{ secrets.LLM_BASE_URL }}  # https://api.cloudflare.com/client/v4/accounts/<id>/ai/v1
 ```
 
-## Try it in this repo
+> **GitHub Models was retired 2026-07-30**, so the default `MODEL` no longer works on its own — set
+> `api_base` + `llm-api-key` (any OpenAI-compatible backend) or `ANTHROPIC_API_KEY`.
 
-This repo dogfoods the action via [`.github/workflows/self-triage.yml`](.github/workflows/self-triage.yml). Every new or edited issue is triaged automatically — no opt-in needed. Side effects: labels may be added, and one sticky summary comment is posted (edited in place on re-runs).
+All inputs, other backends (Mistral, Cerebras, Groq, Ollama, ...) and troubleshooting: see
+[`docs/integrations.md`](docs/integrations.md).
 
-### Sample summary comment
+## Why
 
-```md
-### AI triage summary
+Triage usually means a maintainer reading every new issue before anything else happens. This
+action does that first pass automatically on every opened or edited issue: duplicate check,
+relevance, feasibility. It leaves labels and one sticky comment, using whichever LLM backend you
+point it at.
 
-- **Duplicate of:** #30 (similarity 0.93)
-- **Relevance:** 2/10 — `invalid` — The issue proposes an unrealistic feature unrelated to the repository's scope.
-- **Feasibility:** `no` — Faster-than-light travel violates known physics.
-```
+## Refs
 
-When `feasibility` is `yes` the comment also shows a `Complexity:` line:
-
-```md
-- **Feasibility:** `yes`
-- **Complexity:** `medium` — Requires extending the event-handler and adding tests. (~days)
-```
-
-The duplicate line is omitted when no duplicate is found.
-
-## Choosing a model
-
-`MODEL` defaults to `openai/gpt-4.1` (GitHub Models). Issue triage is a small/fast model workload — swap to a cheaper or faster model with a one-line caller change. No code change required.
-
-| Use case | Suggested `MODEL` |
-| --- | --- |
-| Default — strongest general model on free tier | `openai/gpt-4.1` |
-| Speed/cost balance | `openai/gpt-4o-mini` |
-| Highest throughput | `microsoft/phi-4-mini-instruct` |
-| Code-heavy repo (better feasibility scoring) | `deepseek/deepseek-v3-0324` |
-| Open-weights preference | `meta/llama-4-scout-17b-16e-instruct` |
-
-See [`docs/integrations.md`](docs/integrations.md) for the full catalog, rationale, and per-model notes.
-
-## OpenAI-compatible backend (Mistral / Cerebras / Ollama / ...)
-
-Set `OPENAI_API_BASE` to point at any OpenAI-compatible Chat Completions endpoint. `AI_TOKEN` is sent as a Bearer token; `MODEL` selects the model. Localhost `http://` is permitted for self-hosted backends; all other URLs must be `https://`.
-
-| Provider | `OPENAI_API_BASE` | Example `MODEL` |
-| --- | --- | --- |
-| Mistral (Devstral) | `https://api.mistral.ai/v1` | `devstral-small-2505` |
-| Cerebras | `https://api.cerebras.ai/v1` | `llama-3.3-70b` |
-| Groq | `https://api.groq.com/openai/v1` | `llama-3.3-70b-versatile` |
-| Together | `https://api.together.xyz/v1` | `meta-llama/Llama-3.3-70B-Instruct-Turbo` |
-| Ollama (self-hosted) | `http://localhost:11434/v1` | `devstral-small-2` |
-
-<details>
-<summary>Caller workflow examples</summary>
-
-Mistral Devstral (cloud):
-
-```yaml
-with:
-  AI_TOKEN: ${{ secrets.MISTRAL_API_KEY }}
-  MODEL: devstral-small-2505
-  OPENAI_API_BASE: https://api.mistral.ai/v1
-```
-
-Cerebras (fast inference):
-
-```yaml
-with:
-  AI_TOKEN: ${{ secrets.CEREBRAS_API_KEY }}
-  MODEL: llama-3.3-70b
-  OPENAI_API_BASE: https://api.cerebras.ai/v1
-```
-
-Self-hosted Ollama:
-
-```yaml
-with:
-  AI_TOKEN: ollama-no-auth
-  MODEL: devstral-small-2
-  OPENAI_API_BASE: http://localhost:11434/v1
-```
-
-</details>
-
-See [`docs/integrations.md`](docs/integrations.md) (Path B) for cost comparison and caveats.
+- [`docs/integrations.md`](docs/integrations.md) — inputs, backends, caller examples, troubleshooting
+- [`docs/architecture.md`](docs/architecture.md) — boundary failure policies
+- [`action.yaml`](action.yaml) — input definitions
+- [Decision-model conventions](https://github.com/qte77/.github/blob/main/actions/decide/CONVENTIONS.md) — when the `decide()` gate is used, defaults, shadow-first rollout, secret names
+- [`.github/workflows/self-triage.yml`](.github/workflows/self-triage.yml) — this repo dogfooding the action
+- [`CHANGELOG.md`](CHANGELOG.md)
 
 ## License
 
-[Apache-2.0](LICENSE)
+Apache-2.0 — see [LICENSE](LICENSE).
