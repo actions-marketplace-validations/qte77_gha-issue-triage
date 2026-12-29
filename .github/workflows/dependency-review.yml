@@ -12,4 +12,4 @@ permissions:
 
 jobs:
   dependency-review:
-    uses: qte77/.github/.github/workflows/dependency-review.yml@f3b53acaa9b124a07a3e08ae882e3f010120df07  # 2026-12-12 (main)
+    uses: qte77/.github/.github/workflows/dependency-review.yml@0d2f1525b53ed6926fa310a12cf9c47fe9a0a2c2  # 2026-12-12 (main)
